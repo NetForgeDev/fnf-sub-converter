@@ -44,7 +44,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -s release_notes.md ]; then
-            gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes-file release_notes.md
+            gh release create "${GITHUB_REF_NAME}" worker.js --title "${GITHUB_REF_NAME}" --notes-file release_notes.md
           else
-            gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --generate-notes
+            gh release create "${GITHUB_REF_NAME}" worker.js --title "${GITHUB_REF_NAME}" --generate-notes
           fi
