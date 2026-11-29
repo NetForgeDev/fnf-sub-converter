@@ -1,0 +1,50 @@
+name: Auto Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build clean release notes
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          OBJ_TYPE=$(git cat-file -t "refs/tags/${TAG}")
+          TAG_MSG=""
+          if [ "$OBJ_TYPE" = "tag" ]; then
+            TAG_MSG=$(git for-each-ref "refs/tags/${TAG}" --format='%(contents)' | sed '/^-----BEGIN .*SIGNATURE-----$/,$d' | sed -z 's/[[:space:]]*$//')
+          fi
+          PREV_TAG=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || echo "")
+          if [ -n "$PREV_TAG" ]; then
+            COMMITS=$(git log "${PREV_TAG}..${TAG}" --no-merges --pretty=format:"- %s")
+          else
+            COMMITS=$(git log "${TAG}" --no-merges --pretty=format:"- %s")
+          fi
+          : > release_notes.md
+          if [ -n "$TAG_MSG" ]; then
+            printf '%s\n\n' "$TAG_MSG" >> release_notes.md
+          fi
+          if [ -n "$COMMITS" ]; then
+            printf '### Changes\n%s\n' "$COMMITS" >> release_notes.md
+          fi
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -s release_notes.md ]; then
+            gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes-file release_notes.md
+          else
+            gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --generate-notes
+          fi

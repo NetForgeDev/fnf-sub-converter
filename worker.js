@@ -5,7 +5,7 @@
  * Optional Env Vars (initial fallback): ADMIN_PATH (default: "panel"), ADMIN_PASS (default: "admin123")
  */
 
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.0.3';
 const GITHUB_URL = 'https://github.com/NetForgeDev/fnf-sub-converter';
 
 const DEFAULT_CS_LIST = [
@@ -43,6 +43,10 @@ const TRANSPORT_OPTIONS = [
 const ALL_TRANSPORT_IDS = TRANSPORT_OPTIONS.map((t) => t.id);
 const VALID_IP_GEN_MODES = ['v4', 'v6', 'both', 'mixed'];
 const KV_KEY = 'CONFIG_STATE_V1';
+const GITHUB_REPO = 'NetForgeDev/fnf-sub-converter';
+const UPDATE_CACHE_KEY = 'UPDATE_CHECK_CACHE_V1';
+const UPDATE_AUTO_TTL_MS = 6 * 60 * 60 * 1000;
+const UPDATE_MANUAL_COOLDOWN_MS = 60 * 1000;
 
 export default {
   async fetch(request, env, ctx) {
@@ -492,6 +496,11 @@ async function handleAdminApi(request, pathname, env, state) {
     if (!sub) return jsonResponse({ error: 'Subscription not found' }, 404);
     const result = await convertSubscription(sub, state);
     return jsonResponse(result);
+  }
+
+  if (pathname === '/api/check-update' && method === 'GET') {
+    const force = new URL(request.url).searchParams.get('force') === '1';
+    return jsonResponse(await checkForUpdates(env, force));
   }
 
   return jsonResponse({ error: 'Not Found' }, 404);
@@ -1204,11 +1213,118 @@ function jsonResponse(data, status = 200) {
   });
 }
 
+function normalizeVer(v) {
+  return String(v || '').trim().replace(/^v/i, '').split('-')[0];
+}
+
+function compareSemver(a, b) {
+  const pa = normalizeVer(a).split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = normalizeVer(b).split('.').map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i++) {
+    const diff = (pa[i] || 0) - (pb[i] || 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+function decodeXmlText(str) {
+  return String(str || '')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/<[^>]+>/g, '').trim();
+}
+
+async function fetchLatestGithubRelease() {
+  const headers = { 'User-Agent': 'fnf-sub-converter/' + APP_VERSION, Accept: 'application/vnd.github+json' };
+  try {
+    const resp = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, { headers });
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data && data.tag_name) {
+        return {
+          tag: String(data.tag_name),
+          name: String(data.name || data.tag_name),
+          body: String(data.body || ''),
+          url: String(data.html_url || `${GITHUB_URL}/releases/latest`),
+          publishedAt: String(data.published_at || ''),
+        };
+      }
+    }
+  } catch {}
+  try {
+    const atom = await fetch(`${GITHUB_URL}/releases.atom`, { headers: { 'User-Agent': headers['User-Agent'] } });
+    if (atom.ok) {
+      const xml = await atom.text();
+      const entry = xml.match(/<entry>([\s\S]*?)<\/entry>/i);
+      if (entry) {
+        const block = entry[1];
+        const linkMatch = block.match(/href="[^"]*\/releases\/tag\/([^"]+)"/i);
+        const tag = linkMatch ? decodeURIComponent(linkMatch[1]) : '';
+        if (tag) {
+          const title = (block.match(/<title>([\s\S]*?)<\/title>/i) || [])[1] || tag;
+          const updated = (block.match(/<updated>([\s\S]*?)<\/updated>/i) || [])[1] || '';
+          const content = (block.match(/<content[^>]*>([\s\S]*?)<\/content>/i) || [])[1] || '';
+          return {
+            tag,
+            name: decodeXmlText(title) || tag,
+            body: decodeXmlText(content),
+            url: `${GITHUB_URL}/releases/tag/${encodeURIComponent(tag)}`,
+            publishedAt: updated.trim(),
+          };
+        }
+      }
+    }
+  } catch {}
+  return null;
+}
+
+function buildUpdatePayload(rec, extra = {}) {
+  const latestVersion = normalizeVer(rec.tag);
+  return {
+    currentVersion: APP_VERSION,
+    latestVersion,
+    latestTag: rec.tag,
+    releaseName: rec.name || rec.tag,
+    body: rec.body || '',
+    url: rec.url || `${GITHUB_URL}/releases/latest`,
+    publishedAt: rec.publishedAt || '',
+    checkedAt: rec.checkedAt || 0,
+    hasUpdate: compareSemver(rec.tag, APP_VERSION) > 0,
+    ...extra,
+  };
+}
+
+async function checkForUpdates(env, force) {
+  const cached = await env.SUB_KV.get(UPDATE_CACHE_KEY, 'json');
+  const now = Date.now();
+  if (cached) {
+    if (!force && cached.checkedAt && (now - cached.checkedAt) < UPDATE_AUTO_TTL_MS) {
+      return buildUpdatePayload(cached, { cached: true });
+    }
+    if (force && cached.manualCheckedAt && (now - cached.manualCheckedAt) < UPDATE_MANUAL_COOLDOWN_MS) {
+      return buildUpdatePayload(cached, {
+        cached: true,
+        cooldownSec: Math.ceil((UPDATE_MANUAL_COOLDOWN_MS - (now - cached.manualCheckedAt)) / 1000),
+      });
+    }
+  }
+  const fresh = await fetchLatestGithubRelease();
+  if (fresh) {
+    const rec = { ...fresh, checkedAt: now, manualCheckedAt: force ? now : (cached?.manualCheckedAt || 0) };
+    await env.SUB_KV.put(UPDATE_CACHE_KEY, JSON.stringify(rec));
+    return buildUpdatePayload(rec, { cached: false });
+  }
+  if (cached) return buildUpdatePayload(cached, { cached: true, error: 'GitHub unreachable; showing cached info' });
+  return { currentVersion: APP_VERSION, latestVersion: APP_VERSION, hasUpdate: false, error: 'Unable to check updates right now' };
+}
+
 /* ===========================
    UI HTML Templates (English)
    =========================== */
 
 const GITHUB_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>`;
+const SHUFFLE_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>`;
 
 function renderKvSetupPage() {
   return `<!doctype html>
@@ -1372,6 +1488,19 @@ function renderDashboardPage(state, origin) {
     .brand small { color: var(--muted); font-size: 12px; }
     .header-actions { display: flex; align-items: center; gap: 8px; }
     .gh-btn { text-decoration: none; }
+    .input-row { display: flex; gap: 8px; align-items: stretch; }
+    .input-row input { flex: 1; min-width: 0; }
+    .btn-icon { padding: 0 12px; justify-content: center; flex-shrink: 0; }
+    .update-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4);
+      font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; transition: 0.2s; text-decoration: none;
+    }
+    .update-pill:hover { background: rgba(16, 185, 129, 0.28); transform: translateY(-1px); }
+    .changelog-box {
+      background: rgba(2, 6, 23, 0.65); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; font-size: 13px; line-height: 1.65; color: #cbd5e1; white-space: pre-wrap; max-height: 260px; overflow: auto;
+    }
     .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
     .tab-btn {
       background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border); color: var(--muted);
@@ -1472,6 +1601,7 @@ function renderDashboardPage(state, origin) {
       </div>
     </div>
     <div class="header-actions">
+      <button type="button" id="updatePill" class="update-pill hidden" title="View update details"></button>
       <a href="${GITHUB_URL}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm gh-btn" title="GitHub Repository">
         ${GITHUB_SVG}
         <span>GitHub</span>
@@ -1501,7 +1631,10 @@ function renderDashboardPage(state, origin) {
           </div>
           <div>
             <label>Custom Output Slug (optional)</label>
-            <input type="text" id="subSlug" class="mono" placeholder="Leave blank for auto ID" />
+            <div class="input-row">
+              <input type="text" id="subSlug" class="mono" placeholder="Leave blank for auto ID" />
+              <button type="button" id="genSlugBtn" class="btn btn-secondary btn-icon" title="Generate random slug">${SHUFFLE_SVG}</button>
+            </div>
           </div>
           <div>
             <label>TLS Fingerprint (fp)</label>
@@ -1652,7 +1785,10 @@ function renderDashboardPage(state, origin) {
         <div class="grid">
           <div>
             <label>Admin Panel Path (without leading slash)</label>
-            <input type="text" id="setAdminPath" class="mono" required />
+            <div class="input-row">
+              <input type="text" id="setAdminPath" class="mono" required />
+              <button type="button" id="genPathBtn" class="btn btn-secondary btn-icon" title="Generate random panel path">${SHUFFLE_SVG}</button>
+            </div>
             <div class="hint">Example: <code>my-panel</code> &rarr; accessible at <code>/my-panel</code></div>
           </div>
           <div>
@@ -1664,6 +1800,13 @@ function renderDashboardPage(state, origin) {
           <button type="submit" class="btn btn-primary">Save Settings</button>
         </div>
       </form>
+    </div>
+    <div class="card">
+      <h2>
+        <span>Version &amp; Updates</span>
+        <button type="button" id="manualUpdateBtn" class="btn btn-secondary btn-sm">Check for Updates</button>
+      </h2>
+      <div id="updateStatusText" class="hint" style="margin-top:0">Current version: <code>v${APP_VERSION}</code></div>
     </div>
   </div>
 </div>
@@ -1678,6 +1821,21 @@ function renderDashboardPage(state, origin) {
     <textarea id="previewText" class="mono" style="min-height:280px" readonly></textarea>
     <div style="margin-top:12px">
       <button type="button" id="copyPreviewBtn" class="btn btn-primary btn-sm">Copy All Configs</button>
+    </div>
+  </div>
+</div>
+
+<div id="updateModal" class="modal-bg hidden">
+  <div class="modal">
+    <h2 style="margin-top:0;display:flex;justify-content:space-between;align-items:center">
+      <span id="updateModalTitle">Update Available</span>
+      <button type="button" id="closeUpdateBtn" class="btn btn-secondary btn-sm">Close</button>
+    </h2>
+    <div id="updateModalMeta" class="hint" style="margin-bottom:12px"></div>
+    <div id="updateModalBody" class="changelog-box"></div>
+    <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+      <a id="updateGithubLink" href="${GITHUB_URL}/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm gh-btn">View Release on GitHub</a>
+      <button type="button" id="recheckUpdateBtn" class="btn btn-secondary btn-sm">Check Again</button>
     </div>
   </div>
 </div>
@@ -2281,7 +2439,78 @@ function renderDashboardPage(state, origin) {
     location.reload();
   });
 
+  function randomToken(prefix, len) {
+    var chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    var bytes = new Uint8Array(len);
+    crypto.getRandomValues(bytes);
+    var out = prefix || '';
+    for (var i = 0; i < len; i++) out += chars[bytes[i] % chars.length];
+    return out;
+  }
+
+  document.getElementById('genSlugBtn').addEventListener('click', function() {
+    document.getElementById('subSlug').value = randomToken('', 10);
+  });
+  document.getElementById('genPathBtn').addEventListener('click', function() {
+    document.getElementById('setAdminPath').value = randomToken('panel-', 8);
+  });
+
+  var latestUpdateInfo = null;
+
+  function renderUpdateState(data) {
+    latestUpdateInfo = data;
+    var pill = document.getElementById('updatePill');
+    var statusEl = document.getElementById('updateStatusText');
+    if (data && data.hasUpdate) {
+      pill.textContent = '✨ Update v' + data.latestVersion;
+      pill.classList.remove('hidden');
+      statusEl.innerHTML = 'Current: <code>v' + escapeHtml(data.currentVersion) + '</code> &bull; New version available: <code>v' + escapeHtml(data.latestVersion) + '</code>';
+    } else {
+      pill.classList.add('hidden');
+      var extra = (data && data.error) ? ' (' + escapeHtml(data.error) + ')' : ' (Up to date)';
+      statusEl.innerHTML = 'Current version: <code>v' + escapeHtml(state.version) + '</code>' + extra;
+    }
+  }
+
+  function openUpdateModal() {
+    if (!latestUpdateInfo) return;
+    document.getElementById('updateModalTitle').textContent = 'New Release: v' + latestUpdateInfo.latestVersion;
+    var dateStr = latestUpdateInfo.publishedAt ? ' | Released: ' + new Date(latestUpdateInfo.publishedAt).toLocaleDateString() : '';
+    document.getElementById('updateModalMeta').textContent =
+      'Current: v' + latestUpdateInfo.currentVersion + ' -> Latest: v' + latestUpdateInfo.latestVersion + dateStr;
+    document.getElementById('updateModalBody').textContent =
+      latestUpdateInfo.body || 'No release notes provided.';
+    document.getElementById('updateGithubLink').href = latestUpdateInfo.url || '#';
+    document.getElementById('updateModal').classList.remove('hidden');
+  }
+
+  async function runUpdateCheck(force) {
+    try {
+      var res = await fetch('/api/check-update' + (force ? '?force=1' : ''));
+      if (!res.ok) return;
+      var data = await res.json();
+      renderUpdateState(data);
+      if (force) {
+        if (data.cooldownSec) showToast('Please wait ' + data.cooldownSec + 's before checking again');
+        else if (data.error) showToast(data.error, true);
+        else if (data.hasUpdate) showToast('Update v' + data.latestVersion + ' available!');
+        else showToast('You are on the latest version (v' + state.version + ')');
+      }
+    } catch {}
+  }
+
+  document.getElementById('updatePill').addEventListener('click', openUpdateModal);
+  document.getElementById('closeUpdateBtn').addEventListener('click', function() {
+    document.getElementById('updateModal').classList.add('hidden');
+  });
+  document.getElementById('updateModal').addEventListener('click', function(e) {
+    if (e.target === this) this.classList.add('hidden');
+  });
+  document.getElementById('manualUpdateBtn').addEventListener('click', function() { runUpdateCheck(true); });
+  document.getElementById('recheckUpdateBtn').addEventListener('click', function() { runUpdateCheck(true); });
+
   renderAll();
+  runUpdateCheck(false);
 </script>
 </body>
 </html>`;
