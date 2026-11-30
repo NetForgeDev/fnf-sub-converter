@@ -24,6 +24,8 @@ A lightweight, single-file **Cloudflare Worker** with a built-in web admin panel
 - **Preset Management:** Store and manage reusable presets for Cipher Suites (`cs`), Final Mask (`fm` with built-in v1 & v2 templates), and Clean IP lists.
 - **Secure Admin Panel:** Protected with password login and HMAC-signed session cookies. Both the admin panel URL path and password can be changed directly inside the panel.
 - **Live Preview & Flexible Output:** Preview converted configs in the browser before using them, and output either plain text or Base64 (`?raw=1` / `?b64=1` supported).
+- **Instant Quick Convert:** Paste raw servers or URLs directly in the **Quick Convert** tab for immediate conversion with individual **Copy** and **QR Code** buttons.
+- **Built-in QR Codes & Backup/Restore:** Generate scannable QR codes for any subscription link or converted server, and export/import full JSON backups from **Panel Settings**.
 
 ---
 
@@ -58,6 +60,7 @@ You don't need any build tools or CLI—just copy and paste:
 1. Open the **Clean IPs**, **Cipher Suites (cs)**, and **Final Mask (fm)** tabs if you want to add your custom presets (default `cs` and Fragment `v1`/`v2` presets are already preloaded).
 2. In the **Subscriptions** tab, paste your input subscription URL(s) (or raw configs), choose your desired `fp`, `cs`, `fm`, Clean IP mode, allowed transports, and IP version checkboxes, then save.
 3. Copy the generated `/sub/...` link and import it into a compatible client.
+   - You can also click **QR** to scan the link directly, or use the **Quick Convert** tab for one-off server conversions.
    - Tip: Append `?raw=1` for plain text output or `?b64=1` for Base64 output.
 
 ---
