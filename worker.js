@@ -1,11 +1,12 @@
 /**
  * Cloudflare Worker: F&F Xray Subscription Converter
  * Repository: https://github.com/NetForgeDev/fnf-sub-converter
+ * Copyright (c) 2026 NetForgeDev - All Rights Reserved
  * KV Binding required: SUB_KV
  * Optional Env Vars (initial fallback): ADMIN_PATH (default: "panel"), ADMIN_PASS (default: "admin123")
  */
 
-const APP_VERSION = '1.0.3';
+const APP_VERSION = '1.0.4';
 const GITHUB_URL = 'https://github.com/NetForgeDev/fnf-sub-converter';
 
 const DEFAULT_CS_LIST = [
@@ -60,6 +61,12 @@ export default {
 
       const url = new URL(request.url);
       const pathname = url.pathname.replace(/\/+$/, '') || '/';
+      if (pathname === '/favicon.ico') {
+        return new Response(APP_LOGO_SVG, {
+          status: 200,
+          headers: { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'public, max-age=86400' },
+        });
+      }
       const state = await loadState(env);
       const adminRoute = '/' + normalizePath(state.adminPath);
 
@@ -1325,6 +1332,8 @@ async function checkForUpdates(env, force) {
 
 const GITHUB_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>`;
 const SHUFFLE_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>`;
+const APP_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><defs><linearGradient id="fnfGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#6366f1"/><stop offset="55%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#06b6d4"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#fnfGrad)"/><path d="M32 10L50 18V31C50 42.5 42.2 51.2 32 55C21.8 51.2 14 42.5 14 31V18L32 10Z" stroke="rgba(255,255,255,0.38)" stroke-width="2.5" fill="rgba(15,23,42,0.18)"/><path d="M35 16L22 34H32L29 48L42 30H32L35 16Z" fill="#ffffff"/></svg>`;
+const FAVICON_DATA_URI = 'data:image/svg+xml,' + encodeURIComponent(APP_LOGO_SVG);
 
 function renderKvSetupPage() {
   return `<!doctype html>
@@ -1350,6 +1359,7 @@ function renderLoginPage(adminRoute) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Admin Login - Sub Converter v${APP_VERSION}</title>
+  <link rel="icon" type="image/svg+xml" href="${FAVICON_DATA_URI}" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; }
@@ -1400,7 +1410,7 @@ function renderLoginPage(adminRoute) {
 </head>
 <body>
   <div class="card">
-    <div class="logo">⚡</div>
+    <div class="logo" style="overflow:hidden">${APP_LOGO_SVG}</div>
     <h1>Subscription Converter</h1>
     <p>Enter your password to access the admin panel</p>
     <form id="loginForm">
@@ -1410,7 +1420,7 @@ function renderLoginPage(adminRoute) {
       <div class="err" id="err"></div>
     </form>
     <div class="login-footer">
-      <span>v${APP_VERSION}</span>
+      <span>v${APP_VERSION} &bull; NetForgeDev</span>
       <a class="gh-link" href="${GITHUB_URL}" target="_blank" rel="noopener noreferrer">${GITHUB_SVG}<span>GitHub</span></a>
     </div>
   </div>
@@ -1456,6 +1466,7 @@ function renderDashboardPage(state, origin) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Xray Subscription Converter Panel v${APP_VERSION}</title>
+  <link rel="icon" type="image/svg+xml" href="${FAVICON_DATA_URI}" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -1480,6 +1491,7 @@ function renderDashboardPage(state, origin) {
       background: linear-gradient(135deg, var(--primary), var(--cyan));
       display: flex; align-items: center; justify-content: center; font-size: 20px;
     }
+    .brand-icon svg, .logo svg { width: 100%; height: 100%; display: block; }
     .brand h1 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .ver-badge {
       font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
@@ -1594,7 +1606,7 @@ function renderDashboardPage(state, origin) {
 <div class="container">
   <header>
     <div class="brand">
-      <div class="brand-icon">⚡</div>
+      <div class="brand-icon" style="overflow:hidden;flex-shrink:0">${APP_LOGO_SVG}</div>
       <div>
         <h1>Xray Subscription Converter <span class="ver-badge">v${APP_VERSION}</span></h1>
         <small>Auto-detects Sing-box, Xray JSON &amp; V2Ray (Base64 / Raw) &rarr; TLS (WS / HTTPUpgrade / XHTTP / gRPC / TCP) with cs, fm, fp</small>
@@ -1810,6 +1822,10 @@ function renderDashboardPage(state, origin) {
     </div>
   </div>
 </div>
+
+<footer style="max-width:1080px;margin:12px auto 0;padding:0 16px;text-align:center;font-size:12px;color:var(--muted)">
+  F&amp;F Xray Subscription Converter v${APP_VERSION} &bull; &copy; 2026 <a href="${GITHUB_URL}" target="_blank" rel="noopener noreferrer" style="color:#a5b4fc;text-decoration:none">NetForgeDev</a> &bull; All Rights Reserved
+</footer>
 
 <div id="previewModal" class="modal-bg hidden">
   <div class="modal">

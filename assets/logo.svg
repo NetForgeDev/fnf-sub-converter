@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="fnfGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366f1"/>
+      <stop offset="55%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#06b6d4"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#fnfGrad)"/>
+  <path d="M32 10L50 18V31C50 42.5 42.2 51.2 32 55C21.8 51.2 14 42.5 14 31V18L32 10Z" stroke="rgba(255,255,255,0.38)" stroke-width="2.5" fill="rgba(15,23,42,0.18)"/>
+  <path d="M35 16L22 34H32L29 48L42 30H32L35 16Z" fill="#ffffff"/>
+</svg>

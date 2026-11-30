@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./assets/logo.svg" width="84" height="84" alt="F&F Sub Converter Logo" />
+</p>
+
 # F&F Xray Subscription Converter (Cloudflare Worker)
 
 A lightweight, single-file **Cloudflare Worker** with a built-in web admin panel that applies **Patterniha's F&F (Fragment, Cipher Suites & Fingerprint) method** (`cs`, `fm`, `fp`) to your existing subscriptions or personal configs to help bypass DPI and firewall filtering.
@@ -76,4 +80,13 @@ To use the generated subscriptions with full `cs` and `fm` support, use one of t
 - This tool is intended for educational and personal network research purposes.
 - Non-TLS, Reality, and UDP-based configs are intentionally excluded from the output because F&F (`cs` and `fm`) parameters require TLS over TCP-based transports.
 
+---
+
+## 📄 License
+
+**Copyright © 2026 [NetForgeDev](https://github.com/NetForgeDev) — All Rights Reserved.**
+
+You may deploy and use this project for **personal, non-commercial use** on your own Cloudflare account. Republishing, re-uploading, rebranding, or redistributing this code without explicit written permission is prohibited. See the [`LICENSE`](./LICENSE) file for details.
+
+<sub>Developed with AI assistance.</sub>
 <sub>Developed with AI assistance.</sub>
