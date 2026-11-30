@@ -6,7 +6,7 @@
  * Optional Env Vars (initial fallback): ADMIN_PATH (default: "panel"), ADMIN_PASS (default: "admin123")
  */
 
-const APP_VERSION = '1.0.5';
+const APP_VERSION = '1.1.0';
 const GITHUB_URL = 'https://github.com/NetForgeDev/fnf-sub-converter';
 
 const DEFAULT_CS_LIST = [
@@ -597,14 +597,18 @@ async function handlePublicSub(request, url, state, subId) {
 
   const output = useBase64 ? base64EncodeUtf8(rawText) : rawText;
 
+  const upWeb = result.upstreamHeaders['profile-web-page-url'] || '';
+  const upSup = result.upstreamHeaders['support-url'] || '';
+  const webUrl = upWeb || GITHUB_URL;
+  const supportUrl = upWeb ? GITHUB_URL : (upSup || `${GITHUB_URL}/issues`);
   const safeAscii = sub.name.replace(/[^\x20-\x7E]/g, '').replace(/["\\]/g, '').trim() || sub.id;
   const headers = new Headers({
     'Content-Type': 'text/plain; charset=utf-8',
     'Cache-Control': 'no-store',
     'Profile-Title': `base64:${base64EncodeUtf8(sub.name)}`,
     'Profile-Update-Interval': result.upstreamHeaders['profile-update-interval'] || '12',
-    'Profile-Web-Page-Url': GITHUB_URL,
-    'Support-Url': `${GITHUB_URL}/issues`,
+    'Profile-Web-Page-Url': webUrl,
+    'Support-Url': supportUrl,
     'Content-Disposition': `attachment; filename="${safeAscii}.txt"; filename*=UTF-8''${encodeURIComponent(sub.name + '.txt')}`,
   });
 
@@ -642,6 +646,8 @@ async function fetchAndParseUrl(targetUrl) {
         headers: {
           'subscription-userinfo': resp.headers.get('subscription-userinfo') || '',
           'profile-update-interval': resp.headers.get('profile-update-interval') || '',
+          'profile-web-page-url': (resp.headers.get('profile-web-page-url') || '').trim(),
+          'support-url': (resp.headers.get('support-url') || '').trim(),
         },
       };
     }
@@ -719,11 +725,10 @@ async function convertSubscription(sub, state) {
       skippedUnsupported += fetched.parsed.skippedUnsupported;
       if (fetched.parsed.format !== 'unknown') detectedFormats.add(fetched.parsed.format);
 
-      if (!upstreamHeaders['subscription-userinfo'] && fetched.headers['subscription-userinfo']) {
-        upstreamHeaders['subscription-userinfo'] = fetched.headers['subscription-userinfo'];
-      }
-      if (!upstreamHeaders['profile-update-interval'] && fetched.headers['profile-update-interval']) {
-        upstreamHeaders['profile-update-interval'] = fetched.headers['profile-update-interval'];
+      for (const hk of ['subscription-userinfo', 'profile-update-interval', 'profile-web-page-url', 'support-url']) {
+        if (!upstreamHeaders[hk] && fetched.headers[hk]) {
+          upstreamHeaders[hk] = fetched.headers[hk];
+        }
       }
     }
 
