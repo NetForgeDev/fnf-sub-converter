@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1280" y2="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#070b14"/>
+      <stop offset="55%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1060 110) rotate(135) scale(440)">
+      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(210 540) rotate(45) scale(380)">
+      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6366f1"/>
+      <stop offset="55%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#06b6d4"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <rect width="1280" height="640" fill="url(#glow1)"/>
+  <rect width="1280" height="640" fill="url(#glow2)"/>
+  <rect x="72" y="72" width="1136" height="496" rx="28" fill="#111827" fill-opacity="0.72" stroke="#94a3b8" stroke-opacity="0.2" stroke-width="1.5"/>
+  <g transform="translate(132 146)">
+    <rect width="112" height="112" rx="28" fill="url(#accent)"/>
+    <path d="M56 17L88 31V54C88 74.5 74 89.5 56 96C38 89.5 24 74.5 24 54V31L56 17Z" stroke="#ffffff" stroke-opacity="0.4" stroke-width="4" fill="#0f172a" fill-opacity="0.18"/>
+    <path d="M61 28L39 60H56L51 84L73 52H56L61 28Z" fill="#ffffff"/>
+  </g>
+  <text x="278" y="196" fill="#f8fafc" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="52" font-weight="700">F&amp;F Sub Converter</text>
+  <text x="278" y="244" fill="#94a3b8" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="25" font-weight="500">Cloudflare Worker Panel for Sing-box, Xray &amp; V2Ray Subscriptions</text>
+  <g transform="translate(132 316)" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="20" font-weight="600">
+    <rect x="0" y="0" width="276" height="48" rx="24" fill="#6366f1" fill-opacity="0.18" stroke="#6366f1" stroke-opacity="0.45"/>
+    <text x="138" y="31" text-anchor="middle" fill="#c7d2fe">VLESS • VMess • Trojan</text>
+    <rect x="296" y="0" width="224" height="48" rx="24" fill="#06b6d4" fill-opacity="0.16" stroke="#06b6d4" stroke-opacity="0.45"/>
+    <text x="408" y="31" text-anchor="middle" fill="#a5f3fc">F&amp;F (cs • fm • fp)</text>
+    <rect x="540" y="0" width="224" height="48" rx="24" fill="#10b981" fill-opacity="0.16" stroke="#10b981" stroke-opacity="0.45"/>
+    <text x="652" y="31" text-anchor="middle" fill="#a7f3d0">Clean IPv4 / IPv6</text>
+    <rect x="784" y="0" width="232" height="48" rx="24" fill="#f59e0b" fill-opacity="0.16" stroke="#f59e0b" stroke-opacity="0.45"/>
+    <text x="900" y="31" text-anchor="middle" fill="#fde68a">QR &amp; Quick Convert</text>
+  </g>
+  <line x1="132" y1="436" x2="1148" y2="436" stroke="#94a3b8" stroke-opacity="0.16" stroke-width="1"/>
+  <text x="132" y="498" fill="#38bdf8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="22" font-weight="600">github.com/NetForgeDev/fnf-sub-converter</text>
+  <text x="1148" y="498" text-anchor="end" fill="#64748b" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="20" font-weight="500">By NetForgeDev</text>
+</svg>

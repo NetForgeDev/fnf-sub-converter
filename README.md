@@ -29,6 +29,14 @@ A lightweight, single-file **Cloudflare Worker** with a built-in web admin panel
 
 ---
 
+## 🖼️ Preview
+
+<p align="center">
+  <img src="./assets/preview.png" alt="Admin Panel Preview" width="100%" />
+</p>
+
+---
+
 ## 🚀 Quick Deployment on Cloudflare Workers (Dashboard)
 
 You don't need any build tools or CLI—just copy and paste:
